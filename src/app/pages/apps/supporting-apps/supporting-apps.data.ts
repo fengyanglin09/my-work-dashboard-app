@@ -442,7 +442,7 @@ export const SUPPORTING_APPS: SpecialtyApp[] = [
             }
         ],
         updatedOn: '2026-01-08',
-        appSpecs: undefined,
+        appSpecsMdFilePath: 'assets/pages/supporting-apps/specs/sko-scf.md',
         appCategory: {
             id: 1,
             name: 'Java Apps'
@@ -685,7 +685,7 @@ export const SUPPORTING_APPS: SpecialtyApp[] = [
             }
         ],
         updatedOn: '2026-08-31',
-        appSpecs: undefined,
+        appSpecsMdFilePath: 'assets/pages/supporting-apps/specs/saa-dashboard.md',
         appCategory: {
             id: 1,
             name: 'Java Apps'
