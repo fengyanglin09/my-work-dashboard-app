@@ -329,7 +329,7 @@ export const DEVELOPMENT_RESOURCES: ResourceCategory[] = [
                     {
                         label: 'IDEs',
                         items: [
-                            link('Intellij IDEA', 'https://www.jetbrains.com/idea/'),
+                            doc('IntelliJ IDEA Setup And Java Versions', 'assets/pages/development-resources/ide/intellij-idea.md'),
                             link('Rider - ASP.NET', 'https://www.jetbrains.com/rider/'),
                             link('VS Code', 'https://code.visualstudio.com')
                         ]
