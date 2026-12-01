@@ -92,5 +92,20 @@ export const APP_RESOURCES: ResourceCategory[] = [
                 ]
             }
         ]
+    },
+    {
+        id: 2,
+        label: 'LIST-IT PLUS',
+        activeItemId: 'listit',
+        name: 'listit',
+        description: 'LIST-IT PLUS application resources',
+        resources: [
+            {
+                label: 'App Knowledge',
+                items: [
+                    doc('Essential Application Knowledge', 'assets/pages/app-resources/listit/essential-app-knowledge.md')
+                ]
+            }
+        ]
     }
 ];
