@@ -1,5 +1,17 @@
 # RTU / RTUSE App Specifics
 
+## App Overview
+
+**Right to Use (RTU)** is an intellectual-property workflow-management application. It manages
+patent-review requests, laboratory submissions, workflow histories, and response letters.
+
+The application automates electronic-form retrieval through SFTP, then parses and validates XML
+files before persisting the resulting data. The workflow is implemented with Spring Integration
+and Spring Data JPA in a full-stack Angular and Spring Boot application.
+
+**Tech stack:** Java 17, Spring Boot, Angular, TypeScript, RxJS, PrimeNG, Tailwind CSS,
+Microsoft SQL Server, Spring Data JPA, jOOQ, Liquibase, and Maven.
+
 ## SFTP Hosts
 
 | Environment | SFTP host |
