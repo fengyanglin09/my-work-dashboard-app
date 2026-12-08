@@ -68,7 +68,8 @@ export const APP_RESOURCES: ResourceCategory[] = [
             {
                 label: 'Integration',
                 items: [
-                    doc('NERDS LAN Shares And Excel Files', 'assets/pages/app-resources/nerds/nerds-lan-shares.md')
+                    doc('NERDS LAN Shares And Excel Files', 'assets/pages/app-resources/nerds/nerds-lan-shares.md'),
+                    doc('NERDS ODM Integration', 'assets/pages/app-resources/nerds/nerds-odm-integration.md')
                 ]
             },
             {

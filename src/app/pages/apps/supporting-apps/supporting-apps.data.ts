@@ -277,10 +277,30 @@ export const SUPPORTING_APPS: SpecialtyApp[] = [
                 id: 4,
                 repoName: 'Apigee',
                 repoUri: undefined
+            },
+            {
+                id: 5,
+                repoName: 'ODM',
+                repoUri: 'https://dev.azure.com/mclm/GBS%20CAD/_git/NERDS_ODM'
+            },
+            {
+                id: 6,
+                repoName: 'Azure Functions',
+                repoUri: 'https://dev.azure.com/mclm/GBS%20CAD/_git/NERDS_FUNCTIONS'
+            },
+            {
+                id: 7,
+                repoName: 'SOFT API',
+                repoUri: 'https://dev.azure.com/mclm/GBS%20CAD/_git/SOFT_API'
+            },
+            {
+                id: 8,
+                repoName: 'EBook Migration',
+                repoUri: 'https://dev.azure.com/mclm/GBS%20CAD/_git/NERDS_EBookMigration'
             }
         ],
         updatedOn: '2025-11-09',
-        appSpecs: undefined,
+        appSpecsMdFilePath: 'assets/pages/supporting-apps/specs/nerds-cloud-environments.md',
         appCategory: {
             id: 1,
             name: 'Java Apps'
