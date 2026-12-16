@@ -90,6 +90,7 @@ export const APP_RESOURCES: ResourceCategory[] = [
                 items: [
                     doc('NERDS Enums And Statuses', 'assets/pages/app-resources/nerds/nerds-enums-and-statuses.md'),
                     doc('Lot, Plate, And Slide Lab Process', 'assets/pages/app-resources/nerds/lot-plate-slide-lab-process.md'),
+                    doc('Test Configuration And Specimen Ordering', 'assets/pages/app-resources/nerds/nerds-test-configuration-and-specimen-ordering.md'),
                     doc('Swagger Manual Endpoints', 'assets/pages/app-resources/nerds/nerds-swagger.md')
                 ]
             }
