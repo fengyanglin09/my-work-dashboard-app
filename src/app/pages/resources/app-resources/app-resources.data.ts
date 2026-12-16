@@ -70,7 +70,8 @@ export const APP_RESOURCES: ResourceCategory[] = [
                 items: [
                     doc('NERDS LAN Shares And Excel Files', 'assets/pages/app-resources/nerds/nerds-lan-shares.md'),
                     doc('NERDS ODM Integration', 'assets/pages/app-resources/nerds/nerds-odm-integration.md'),
-                    doc('ODM Cloud Rule Designer Setup (macOS)', 'assets/pages/app-resources/nerds/odm-cloud-rule-designer-macos-onboarding.md')
+                    doc('ODM Cloud Rule Designer Setup (macOS)', 'assets/pages/app-resources/nerds/odm-cloud-rule-designer-macos-onboarding.md'),
+                    doc('ODM Cloud Publish And Synchronize Guide', 'assets/pages/app-resources/nerds/odm-cloud-connect-publish-sync.md')
                 ]
             },
             {
