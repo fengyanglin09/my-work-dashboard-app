@@ -323,7 +323,8 @@ export const DEVELOPMENT_RESOURCES: ResourceCategory[] = [
                             link('Git Workflows (Atlassian)', 'https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow'),
                             download('Git Workflows (Team)', 'assets/pages/development-resources/downloads/gitflow.pdf'),
                             doc('Frequently Used Git Commands', 'assets/pages/development-resources/git/frequently-used-git-commands.md'),
-                            doc('Git Removing File From History', 'assets/pages/development-resources/git/git-cleanup-guide.md')
+                            doc('Git Removing File From History', 'assets/pages/development-resources/git/git-cleanup-guide.md'),
+                            doc('SSH Public Key On macOS', 'assets/pages/development-resources/git/ssh-public-key-macos.md')
                         ]
                     },
                     {
