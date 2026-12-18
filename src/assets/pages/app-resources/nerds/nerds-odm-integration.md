@@ -10,6 +10,26 @@ IBM Operational Decision Manager (ODM) is a decision-management platform. It kee
 
 For NERDS, use the ODM portal as the starting point for locating the applicable decision service, rule set, and deployment environment. The related source repository is available from Supporting Apps -> NERDS -> Repo -> **ODM**.
 
+## NERDS Rulesets And Branch Strategy
+
+NERDS has two ODM rulesets: **Consultant** and **testruns**.
+
+### Consultant
+
+The Consultant ruleset uses the branch structure **main -> Consultant**.
+
+### testruns
+
+The testruns ruleset uses these primary branches:
+
+| Branch | Purpose |
+| --- | --- |
+| `Sandbox` | Reflects what is currently in production. |
+| `SandboxNextRelease` | Reflects what is currently in UAT. |
+| `SandboxX-XX` | Used for a specific release in development when compatibility issues prevent use of `SandboxNextRelease`. |
+
+Other branches beneath these primary branches are feature branches. Three to four lab team members may work on rules for different tests at the same time. Each person creates a feature branch for their work, then merges finalized changes into `Sandbox` or `SandboxNextRelease`, following a workflow similar to application pull requests.
+
 ## Working With Rules Safely
 
 1. Confirm the target environment and the decision service before viewing or changing anything.
