@@ -71,6 +71,8 @@ export const APP_RESOURCES: ResourceCategory[] = [
                     doc('NERDS LAN Shares And Excel Files', 'assets/pages/app-resources/nerds/nerds-lan-shares.md'),
                     doc('NERDS ODM Integration', 'assets/pages/app-resources/nerds/nerds-odm-integration.md'),
                     doc('ODM Cloud Rule Designer Setup (macOS)', 'assets/pages/app-resources/nerds/odm-cloud-rule-designer-macos-onboarding.md'),
+                    doc('ODM Java Version Troubleshooting', 'assets/pages/app-resources/nerds/odm-java-version-troubleshooting.md'),
+                    doc('ODM Rule Synchronization And RES Connections', 'assets/pages/app-resources/nerds/odm-rule-synchronization-res-connections.md'),
                     doc('ODM Cloud Publish And Synchronize Guide', 'assets/pages/app-resources/nerds/odm-cloud-connect-publish-sync.md'),
                     doc('ODM Development Deployment And REST Testing', 'assets/pages/app-resources/nerds/odm-development-deploy-rest-keyrunner.md')
                 ]
