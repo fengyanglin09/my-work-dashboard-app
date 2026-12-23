@@ -78,6 +78,13 @@ export const APP_RESOURCES: ResourceCategory[] = [
                 ]
             },
             {
+                label: 'Production Support',
+                items: [
+                    doc('Azure Application Insights Error Investigation', 'assets/pages/app-resources/nerds/azure-app-insights-error-investigation.md'),
+                    doc('Results Archive Workflow', 'assets/pages/app-resources/nerds/results-archive-workflow.md')
+                ]
+            },
+            {
                 label: 'Creating Task Lists',
                 items: [
                     doc('NERDS Task List Creation Steps', 'assets/pages/app-resources/nerds/nerds-tasklist-creation-steps.md'),

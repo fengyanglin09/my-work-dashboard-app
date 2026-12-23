@@ -101,8 +101,8 @@ export function addCodeCopyButtons(html: string): string {
 
 function isCopyableCommandBlock(codeElement: Element): boolean {
     // marked stores the fence language as a class, for example "language-shell".
-    // Restrict copy buttons to pasteable terminal, SQL, and environment-configuration blocks.
-    const copyableLanguages = new Set(['bash', 'shell', 'sh', 'zsh', 'console', 'terminal', 'sql', 'env']);
+    // Include query languages and explicitly marked plaintext templates.
+    const copyableLanguages = new Set(['bash', 'shell', 'sh', 'zsh', 'console', 'terminal', 'sql', 'env', 'kusto', 'kql', 'plaintext']);
     const languageClass = Array.from(codeElement.classList).find((className) => className.startsWith('language-'));
     const language = languageClass?.replace('language-', '').toLowerCase();
 
