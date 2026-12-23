@@ -32,7 +32,7 @@ Mac links use `smb://` URLs and should open in Finder when clicked from a browse
 | --- | --- | --- |
 | Dev / Dev2 | `\\roisi01.mayo.edu\dlmpim_neuroimmunology_standard\Neuroimmunology Clinical\Projects\NERDS\NERDS Instrument Files\Neuro_Restrictive_Dev\NERDS` | [Open in Finder](smb://roisi01.mayo.edu/dlmpim_neuroimmunology_standard/Neuroimmunology%20Clinical/Projects/NERDS/NERDS%20Instrument%20Files/Neuro_Restrictive_Dev/NERDS) |
 | INT / INT2 | `\\roisi01.mayo.edu\dlmpim_neuroimmunology_standard\Neuroimmunology Clinical\Projects\NERDS\NERDS Instrument Files\Neuro_Restrictive_Int\NERDS` | [Open in Finder](smb://roisi01.mayo.edu/dlmpim_neuroimmunology_standard/Neuroimmunology%20Clinical/Projects/NERDS/NERDS%20Instrument%20Files/Neuro_Restrictive_Int/NERDS) |
-| PROD | `\\rchappvs03.mayo.edu\DLMPIM_DI_CRITICAL\LPEA_DI_NEURO_IMM\NERDS` | [Open in Finder](smb://rchappvs03.mayo.edu/DLMPIM_DI_CRITICAL/LPEA_DI_NEURO_IMM/NERDS) |
+| PROD | `\\rchappsvm01.mayo.edu\DLMPIM_DI_CRITICAL\LPEA_DI_NEURO_IMM\NERDS` | [Open in Finder](smb://rchappsvm01.mayo.edu/DLMPIM_DI_CRITICAL/LPEA_DI_NEURO_IMM/NERDS) |
 
 ### Subdirectories
 
