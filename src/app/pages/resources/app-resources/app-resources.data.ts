@@ -10,21 +10,52 @@ export const APP_RESOURCES: ResourceCategory[] = [
         description: 'Laptop Setup app-specific resources',
         resources: [
             {
-                label: 'LocalSetup',
+                label: 'Workstation Basics',
+                items: [
+                    doc('Workstation Software Checklist', 'assets/pages/app-resources/laptop-setup/workstation-software-checklist.md'),
+                    doc('Set Up SSH Keys On macOS', 'assets/pages/development-resources/git/ssh-public-key-macos.md')
+                ]
+            },
+            {
+                label: 'Java',
                 items: [
                     link('SDKMAN', 'https://sdkman.io/'),
-                    link('Docker', 'https://docker.com'),
-                    link('Podman', 'https://podman.io/'),
-                    doc('Set Up SSH Keys On macOS', 'assets/pages/development-resources/git/ssh-public-key-macos.md'),
-                    doc('Workstation Software Checklist', 'assets/pages/app-resources/laptop-setup/workstation-software-checklist.md'),
                     doc('Install And Manage Java With SDKMAN', 'assets/pages/app-resources/laptop-setup/java-sdkman.md'),
                     doc('Java Versions With Homebrew And jEnv', 'assets/pages/development-resources/java/manage-java-versions.md'),
-                    doc('JDK 21 Upgrade Plan', 'assets/pages/development-resources/java/jdk-upgrade-plan.md'),
+                    doc('JDK 21 Upgrade Plan', 'assets/pages/development-resources/java/jdk-upgrade-plan.md')
+                ]
+            },
+            {
+                label: 'Containers',
+                items: [
+                    link('Docker', 'https://docker.com'),
+                    link('Podman', 'https://podman.io/')
+                ]
+            },
+            {
+                label: 'Database Tools',
+                items: [
+                    doc('DBeaver macOS Setup And NERDS Connections', 'assets/pages/app-resources/nerds/dbeaver-macos-setup.md'),
                     doc('MSSQL Local Installation - Podman macOS', 'assets/pages/development-resources/database/sql-server-mac-m4-podman.md'),
-                    doc('MSSQL Local Setup Summary', 'assets/pages/development-resources/database/sql-server-mac-setup-summary.md'),
+                    doc('MSSQL Local Setup Summary', 'assets/pages/development-resources/database/sql-server-mac-setup-summary.md')
+                ]
+            },
+            {
+                label: 'AI Tools',
+                items: [
                     doc('Claude Code Local Setup', 'assets/pages/development-resources/ai-resources/claude-code-llm-gateway.md'),
-                    doc('Claude Code CLI Commands', 'assets/pages/development-resources/ai-resources/claude-code-cli-commands.md'),
-                    doc('Client Credential API Tool Setup', 'assets/pages/development-resources/security/oauth-setup-keyrunner.md'),
+                    doc('Claude Code CLI Commands', 'assets/pages/development-resources/ai-resources/claude-code-cli-commands.md')
+                ]
+            },
+            {
+                label: 'API Tools',
+                items: [
+                    doc('Client Credential API Tool Setup', 'assets/pages/development-resources/security/oauth-setup-keyrunner.md')
+                ]
+            },
+            {
+                label: 'Certificates And Connectivity',
+                items: [
                     doc('Java cacerts Import Reference', 'assets/pages/app-resources/nerds/Java_cacerts_Import_Reference.md'),
                     doc('Understanding Java Keystores and Truststores', 'assets/pages/app-resources/nerds/understanding_java_keystores_truststores.md'),
                     download('Zscaler Certificate DER', 'assets/pages/app-resources/nerds/zscalercert.der'),
@@ -46,6 +77,7 @@ export const APP_RESOURCES: ResourceCategory[] = [
                 items: [
                     doc('NERDS Local Setup And Run Guide', 'assets/pages/app-resources/nerds/nerds-steup.md'),
                     doc('NERDS Local Run Quick Reference', 'assets/pages/app-resources/nerds/nerds-local-run-quick-reference.md'),
+                    doc('DBeaver macOS Setup And NERDS Connections', 'assets/pages/app-resources/nerds/dbeaver-macos-setup.md'),
                     doc('Set Up Git Formatting Hooks On macOS', 'assets/pages/app-resources/nerds/macos-git-hooks-formatting.md')
                 ]
             },
