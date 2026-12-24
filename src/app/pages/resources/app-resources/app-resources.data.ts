@@ -113,7 +113,8 @@ export const APP_RESOURCES: ResourceCategory[] = [
                 label: 'Production Support',
                 items: [
                     doc('Azure Application Insights Error Investigation', 'assets/pages/app-resources/nerds/azure-app-insights-error-investigation.md'),
-                    doc('Results Archive Workflow', 'assets/pages/app-resources/nerds/results-archive-workflow.md')
+                    doc('Results Archive Workflow', 'assets/pages/app-resources/nerds/results-archive-workflow.md'),
+                    doc('Premature Repeat Decision Recovery', 'assets/pages/app-resources/nerds/premature-repeat-resolution-reference.md')
                 ]
             },
             {
