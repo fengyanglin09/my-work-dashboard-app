@@ -1,168 +1,450 @@
-# Initial Results Upload Blocked by a Premature Repeat Decision
+# Premature Repeat Decision Recovery
 
-## Incident and reported resolution
+Use this reference when the lab confirms that a premature Repeat decision must be cleared so initials can be uploaded, then repeat processing reapplied. This is not a general reset for every upload failure.
 
-Sample **10427088269** could not receive its initial results because a Repeat decision had been recorded first on tasklist **AEM1222260924**. The lab confirmed that the decision should be cleared for this sample only, initials uploaded, and the sample then sent for repeat again.
+> **Review mode still writes data:** `@mode = 'review'` performs updates and then rolls them back. Use the read-only checks first, and obtain the required approval before running either correction.
 
-The operator and a fellow developer reported making two corrections:
+## Quick workflow
 
-1. Cleared `DecisionType`, `DecisionTypeBy`, and `DecisionTypeDate` on `TasklistSpecimens` row **2796783**.
-2. Restored the nine affected `OrderedTests` to **In Review** (`WorkflowStatusId = 6` in this environment) and reattached them to tasklist **26741** through `ActiveTasklistId`.
+1. Confirm the **tasklist filename, specimen barcodes, assay, and intended correction** with the caller. Coordinate a pause in processing for those specimens.
+2. Verify the **server connection and active database** in DBeaver. A connection named NERDS_LOCAL can still have the wrong database selected.
+3. Inspect current tasklist specimens and history using the read-only queries below. Confirm the exact rows and expected order count before using either script.
+4. Run the applicable script as **one complete batch**, with `@mode = 'review'`. Review BEFORE, AFTER, outcome, and FINAL STATE. This is a real UPDATE followed by rollback, not a read-only preview.
+5. For an authorized correction, change only the reviewed inputs and `@mode = 'update'`, rerun, and retain the committed output in the ticket. Do not rerun historical corrections against newer processing.
+6. If both corrections are needed, complete and verify both before the lab resumes. They are **separate transactions**: a failure in one does not undo the other.
+7. Have the lab upload initials, verify results, then reapply the intended repeat through the application. These SQL scripts do not perform those steps.
 
-This document records the queries and explains the reported correction. **No SQL was executed to prepare this document.** The operator reported the ticket resolved; a separate lab confirmation of the subsequent initial upload and repeat processing was not included in the supplied notes.
+## Choose the correction
 
-> Historical reference, not a script to rerun. These IDs and workflow values are incident-specific. Once the lab resumes processing, the state may legitimately change again. Do not overwrite that newer state with the values below.
+| Script below | Changes | Does not change |
+| --- | --- | --- |
+| A. Clear the premature decision | Sets `DecisionType`, `DecisionTypeBy`, and `DecisionTypeDate` to `NULL` on selected occurrences | `OrderedTests`, `DecisionTypeOverride` |
+| B. Restore ordered-test workflow | Sets `WorkflowStatusId` and `ActiveTasklistId` on selected orders | Tasklist decisions, results, dilutions |
 
-The correct table name is **`TasklistSpecimens`**; `TasklistSpecimes` in the original summary was a typo.
+**Why two scripts?** The decision is the instruction on a sample's tasklist occurrence; the order workflow is its position and assignment in the work queue. Clearing the instruction does not restore the queue assignment.
 
-## Key identifiers
+`ActiveTasklistId` identifies the tasklist currently handling an order, not all historical tasklists associated with it. Existing ordered tests can be reused for repeat processing. Select orders through tasklist-specimen mappings, not only barcode plus assay.
 
-| Identifier | Value | Meaning |
-|---|---|---|
-| Sample barcode / Soft specimen ID | `10427088269` | Lab-facing identifier used to find the sample |
-| Tasklist filename | `AEM1222260924` | Lab-facing tasklist name |
-| Tasklist ID | `26741` | Internal database ID of that tasklist |
-| Tasklist specimen ID | `2796783` | This sample's specific record on a tasklist plate |
-| Nerds test ID | `7` | AEM CBA assay grouping used to select the affected tests |
-| Workflow status ID | `6` | In Review, as confirmed for this incident/environment |
-| Affected ordered-test IDs | `47859715`, `47859856`, `47860047`, `47860448`, `47860450`, `47860453`, `47860455`, `47860949`, `47860952` | The nine test orders included in the correction |
+## Before running
 
-## Why both corrections were needed
+The scripts below use **local practice defaults**, not the resolved production incident:
 
-The decision and the ordered-test workflow are separate pieces of state:
+| Input | Local default |
+| --- | --- |
+| Database | `nerds-local` |
+| Tasklist filename | `AEM0910261518` |
+| Specimen barcodes | `70003261269`, `70003261270` |
+| Existing decision to clear | `Repeat` |
+| Target workflow status | `Review` |
 
-- **`TasklistSpecimens.DecisionType`, `DecisionTypeBy`, and `DecisionTypeDate`** record the decision, who made it, and when it was made for the sample's tasklist occurrence. We set **all three to `NULL`**: clearing `DecisionType` removes the `Repeat` decision that blocks initial uploads, while clearing `DecisionTypeBy` and `DecisionTypeDate` removes the attribution and timestamp associated with that cleared decision.
-- **`OrderedTests.WorkflowStatusId`** records where each test order is in the workflow. Restoring In Review puts these orders back into the review stage.
-- **`OrderedTests.ActiveTasklistId`** identifies the tasklist currently handling each order. Restoring `26741` reconnects these orders to the intended tasklist. The inspected repeat-file lookup uses this association.
+Earlier local inspection found two Repeat occurrences and 18 distinct mapped orders, initially New (1) with no active tasklist. Target Review was 6; tasklist ID was 231034. **Recheck current data; these are not disposable fixtures.**
 
-Think of the tasklist decision as a sign on the sample's folder, and the ordered-test state as its entries in the work queue. Removing the premature "Repeat" sign opens the upload gate; restoring In Review and the tasklist link puts the work back in the right queue.
+For another ticket, verify the server and replace the `USE` database, filename, barcodes, and desired status/decision. Use one parenthesized value per distinct barcode. The decision variable filters the **existing** decision to clear; it is not the replacement value.
 
-Clearing the decision alone does not restore those workflow links. This is the additional correction supplied by the fellow developer, beyond the earlier decision-only proposal.
+### Limits and precautions
 
-The reported changes did **not** delete the specimen, tasklist, or test results, and did not change dilution settings. They also did not themselves upload initials or perform the later repeat. Those are subsequent application/lab actions.
+- **Scope:** these scripts do not enforce expected row counts, reject every missing barcode, verify all current workflow states, or freeze all related associations. Review duplicate tasklist occurrences explicitly. Unexpected or empty output is not proof of success.
+- **Order status:** script B updates every selected order, including Cancelled or NonOrderedTest orders. Stop if the selected orders differ from the approved scope.
+- **Audit:** follow the team's approval and audit process. Neither script sets `LastUpdateUser` or `LastUpdateDate`; direct SQL bypasses application callbacks. Do not edit history.
+- **Locks:** coordinate with the lab. Locks may block application work; do not leave a transaction open while discussing results.
 
-## 1. Locate the sample's exact tasklist-specimen record
+## Read-only checks
+
+Run this separately before either correction. Set the tasklist and barcodes for the actual ticket.
 
 ```sql
-SELECT ts.*
+SELECT CONVERT(nvarchar(128), SERVERPROPERTY('ServerName')) AS ServerName,
+       DB_NAME() AS CurrentDatabase,
+       @@TRANCOUNT AS OpenTransactionCount;
+
+SELECT tl.TasklistId, tl.TlFileName, tl.NerdsTestId,
+       ts.TasklistSpecimenId, ts.SpecimenId, ts.Barcode,
+       ts.DecisionType, ts.DecisionTypeBy, ts.DecisionTypeDate,
+       ts.DecisionTypeOverride
 FROM dbo.Tasklists AS tl
-JOIN dbo.TasklistPlates AS tpl
-    ON tl.TasklistId = tpl.TasklistId
+JOIN dbo.TasklistPlates AS tp
+    ON tp.TasklistId = tl.TasklistId
 JOIN dbo.TasklistSpecimens AS ts
-    ON tpl.TasklistPlateId = ts.TasklistPlateId
-WHERE tl.TlFileName = 'AEM1222260924'
-  AND ts.Barcode = '10427088269';
+    ON ts.TasklistPlateId = tp.TasklistPlateId
+WHERE tl.TlFileName = 'AEM0910261518'
+  AND ts.Barcode IN ('70003261269', '70003261270')
+ORDER BY ts.Barcode, ts.TasklistSpecimenId;
+
+SELECT WorkflowStatusId, WorkflowStatusName
+FROM dbo.WorkflowStatus
+WHERE WorkflowStatusName = 'Review';
 ```
 
-**Read-only.** Traverses `Tasklists → TasklistPlates → TasklistSpecimens`. A tasklist contains plates, and each plate contains specimen records.
+### Matching ordered tests
 
-Filtering by **both** tasklist and sample avoids selecting another assay/run for the same sample. `ts.*` returns only the specimen-record columns, even though the query joins three tables. The identified row for this incident was `TasklistSpecimenId = 2796783`.
-
-Review the ID, decision, decision attribution/date, override, and dilution fields before considering a correction. Do not assume every sample has only one tasklist occurrence.
-
-## 2. Examine the tasklist specimen's history
+Use this read-only query to inspect the orders selected by the same mapping-first rule used in script B. Replace the local tasklist and barcodes for the actual ticket.
 
 ```sql
-SELECT tlsh.*
-FROM dbo.TasklistSpecimensHistory AS tlsh
-WHERE tlsh.TasklistSpecimenId = 2796783;
-```
+/*
+Returns the barcode and all matching dbo.OrderedTests columns for
+barcodes '70003261269' and '70003261270' in tasklist 'AEM0910261518'.
 
-**Read-only.** Retrieves retained historical versions of this record from its SQL Server temporal history table. These versions help compare earlier decisions, attribution, dates, and other field values.
+For each matching tasklist specimen, use mapped OrderedTestIds when
+mapping rows exist; otherwise use its non-NULL direct OrderedTestId.
 
-The history table is not the current row and is not necessarily a business-event log. One historical version can reflect changes to several columns; it does not by itself prove which UI action was used. Read the current `TasklistSpecimens` row alongside it. The query as written does not guarantee chronological order; where available, order by temporal columns such as `SysStartTime` to inspect the sequence.
+UNION removes duplicate (OrderedTestId, Barcode) pairs. An order linked
+to both barcodes appears once per barcode, assuming OrderedTestId is unique.
+Rows do not distinguish specimens sharing the same barcode and order.
+No output order is guaranteed without ORDER BY.
+*/
+;WITH TargetSpecimens AS (
+    SELECT ts.TasklistSpecimenId,
+           ts.OrderedTestId,
+           ts.Barcode
+    FROM dbo.Tasklists AS tl
+    JOIN dbo.TasklistPlates AS tp
+        ON tp.TasklistId = tl.TasklistId
+    JOIN dbo.TasklistSpecimens AS ts
+        ON ts.TasklistPlateId = tp.TasklistPlateId
+    WHERE tl.TlFileName = 'AEM0910261518'
+      AND ts.Barcode IN ('70003261269', '70003261270')
+),
+TargetOrderIds AS (
+    -- Use mapped orders when mappings exist.
+    SELECT m.OrderedTestId, ts.Barcode
+    FROM TargetSpecimens AS ts
+    JOIN dbo.TasklistSpecimenOrderedTestMaps AS m
+        ON m.TasklistSpecimenId = ts.TasklistSpecimenId
 
-**Do not edit or delete history to remove a decision.** The correction belongs on the current row; history preserves the prior state.
+    UNION
 
-## 3. Identify the affected test orders by sample and assay
-
-First, find the assay ID from the confirmed tasklist instead of assuming that it is `7`:
-
-```sql
-SELECT tl.TasklistId,
-       tl.TlFileName,
-       tl.NerdsTestId,
-       nt.NerdsTestName
-FROM dbo.Tasklists AS tl
-JOIN dbo.NerdsTests AS nt
-    ON nt.NerdsTestId = tl.NerdsTestId
-WHERE tl.TlFileName = 'AEM1222260924';
-```
-
-**Read-only.** `Tasklists.NerdsTestId` identifies the assay associated with the tasklist; joining `NerdsTests` gives its readable name. For this incident, the identified values were **`NerdsTestId = 7`**, **AEM CBA**, and **`TasklistId = 26741`**. Verify the returned tasklist and assay before continuing.
-
-Use the returned `NerdsTestId` in the ordered-test query below. The literal `7` is specific to this incident, not a value to assume for other tasklists:
-
-```sql
-SELECT ot.*
-FROM dbo.Specimens AS s
+    -- Otherwise, fall back to the direct order link.
+    SELECT ts.OrderedTestId, ts.Barcode
+    FROM TargetSpecimens AS ts
+    WHERE ts.OrderedTestId IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1
+          FROM dbo.TasklistSpecimenOrderedTestMaps AS m
+          WHERE m.TasklistSpecimenId = ts.TasklistSpecimenId
+      )
+)
+SELECT ids.Barcode, ot.*
+FROM TargetOrderIds AS ids
 JOIN dbo.OrderedTests AS ot
-    ON s.SpecimenId = ot.SpecimenId
-JOIN dbo.Tests AS t
-    ON ot.TestId = t.TestId
-WHERE s.SoftSpecimenId = '10427088269'
-  AND t.NerdsTestId = 7;
+    ON ot.OrderedTestId = ids.OrderedTestId;
 ```
 
-**Read-only.** Finds the sample, its ordered tests, and the test definitions belonging to AEM CBA (`NerdsTestId = 7`). `ot.*` returns the ordered-test records, including workflow and active-tasklist fields.
+### Specimen history
 
-This assay filter matters because the same sample has other tests that must not be changed. The nine IDs listed above were the explicit scope used for this incident's update.
-
-This query selects by **sample and assay**, not by the tasklist-specimen mapping. For a future incident, reconcile the returned orders with the intended tasklist and history before updating them; do not assume the returned count is always nine.
-
-## 4. Resolve the tasklist name to its internal ID
+Replace `NULL` with the verified `TasklistSpecimenId` returned above. History contains previous row versions, not necessarily one row per business action.
 
 ```sql
-SELECT t.*
-FROM dbo.Tasklists AS t
-WHERE t.TlFileName = 'AEM1222260924';
+DECLARE @tasklistSpecimenId bigint = NULL; -- Set the verified ID.
+SELECT *
+FROM dbo.TasklistSpecimensHistory
+WHERE TasklistSpecimenId = @tasklistSpecimenId;
 ```
 
-**Read-only.** Retrieves the tasklist record. Its `TasklistId` was **26741**, the value used to restore `OrderedTests.ActiveTasklistId`. The filename is for identifying the tasklist; the numeric ID is the database relationship key.
+## A. Clear the premature decision
 
-## 5. Clear the premature decision on the current specimen row
+Run the entire block as one batch. It selects only occurrences matching the specified tasklist, barcodes, and current decision.
 
-The following SQL expresses the three-field change the operator reported. It is reconstructed from the description, **not claimed to be the exact statement used**:
+All three decision fields are cleared together. `NULL` means no value, not an empty string or the text `'NULL'`.
 
 ```sql
--- HISTORICAL WRITE EXAMPLE — do not rerun against current production state.
-UPDATE dbo.TasklistSpecimens
-SET DecisionType = NULL,
-    DecisionTypeBy = NULL,
-    DecisionTypeDate = NULL
-WHERE TasklistSpecimenId = 2796783;
+/*
+Clear the specified decision on selected tasklist specimens.
+Run the entire file as ONE batch. review performs updates, then rolls back.
+Does not change OrderedTests, DecisionTypeOverride, or audit columns.
+Local practice defaults below: verify server AND database before running.
+*/
+
+USE [nerds-local];
+
+DECLARE @mode varchar(10) = 'review'; -- 'update' saves changes.
+DECLARE @tasklistFileName varchar(255) = 'AEM0910261518';
+DECLARE @tasklistSpecimenDecisionType varchar(50) = 'Repeat';
+
+DECLARE @barcodes TABLE (
+    Barcode varchar(255) PRIMARY KEY
+);
+INSERT INTO @barcodes (Barcode)
+VALUES ('70003261269'),
+       ('70003261270');
+
+DECLARE @targets TABLE (
+    TasklistSpecimenId bigint PRIMARY KEY
+);
+
+IF @@TRANCOUNT <> 0
+    THROW 51000, 'Use a connection with no existing transaction.', 1;
+
+IF @mode IS NULL OR @mode NOT IN ('review', 'update')
+    THROW 51001, 'Mode must be review or update.', 1;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    -- Match the decision, tasklist, and barcodes together.
+    INSERT INTO @targets (TasklistSpecimenId)
+    SELECT ts.TasklistSpecimenId
+    FROM dbo.Tasklists AS tl
+    JOIN dbo.TasklistPlates AS tp
+        ON tp.TasklistId = tl.TasklistId
+    JOIN dbo.TasklistSpecimens AS ts WITH (UPDLOCK, HOLDLOCK)
+        ON ts.TasklistPlateId = tp.TasklistPlateId
+    WHERE tl.TlFileName = @tasklistFileName
+      AND ts.Barcode IN (SELECT Barcode FROM @barcodes)
+      AND ts.DecisionType = @tasklistSpecimenDecisionType;
+
+    SELECT '1 - BEFORE' AS Phase,
+           ts.TasklistSpecimenId, ts.Barcode,
+           ts.DecisionType, ts.DecisionTypeBy, ts.DecisionTypeDate
+    FROM dbo.TasklistSpecimens AS ts
+    JOIN @targets AS targets
+        ON targets.TasklistSpecimenId = ts.TasklistSpecimenId
+    ORDER BY ts.Barcode, ts.TasklistSpecimenId;
+
+    -- Clear the decision and its attribution/timestamp together.
+    UPDATE ts
+    SET DecisionType = NULL,
+        DecisionTypeBy = NULL,
+        DecisionTypeDate = NULL
+    FROM dbo.TasklistSpecimens AS ts
+    JOIN @targets AS targets
+        ON targets.TasklistSpecimenId = ts.TasklistSpecimenId;
+
+    SELECT '2 - UPDATE COUNT' AS Phase,
+           @@ROWCOUNT AS DecisionsCleared;
+
+    SELECT '3 - AFTER - NOT YET COMMITTED' AS Phase,
+           ts.TasklistSpecimenId, ts.Barcode,
+           ts.DecisionType, ts.DecisionTypeBy, ts.DecisionTypeDate
+    FROM dbo.TasklistSpecimens AS ts
+    JOIN @targets AS targets
+        ON targets.TasklistSpecimenId = ts.TasklistSpecimenId
+    ORDER BY ts.Barcode, ts.TasklistSpecimenId;
+
+    IF @mode = 'update'
+    BEGIN
+        COMMIT TRANSACTION;
+        SELECT '4 - OUTCOME' AS Phase,
+               'COMMITTED: changes saved.' AS Outcome;
+    END
+    ELSE
+    BEGIN
+        ROLLBACK TRANSACTION;
+        SELECT '4 - OUTCOME' AS Phase,
+               'ROLLED BACK: changes not saved.' AS Outcome;
+    END;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0
+        ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+
+-- Table-variable target lists remain available after rollback.
+SELECT '5 - FINAL STATE' AS Phase,
+       ts.TasklistSpecimenId, ts.Barcode,
+       ts.DecisionType, ts.DecisionTypeBy, ts.DecisionTypeDate
+FROM dbo.TasklistSpecimens AS ts
+JOIN @targets AS targets
+    ON targets.TasklistSpecimenId = ts.TasklistSpecimenId
+ORDER BY ts.Barcode, ts.TasklistSpecimenId;
+
+SELECT '6 - CONNECTION CHECK' AS Phase,
+       DB_NAME() AS CurrentDatabase,
+       @mode AS ExecutionMode,
+       @@TRANCOUNT AS OpenTransactionCount;
 ```
 
-- `DecisionType = NULL` removes the premature Repeat decision that blocked initials.
-- `DecisionTypeBy = NULL` removes attribution attached to that cleared decision.
-- `DecisionTypeDate = NULL` removes its decision timestamp.
+## B. Restore ordered-test workflow and active tasklist
 
-`NULL` means no value; it is not an empty string and not the text `'NULL'`. Clearing attribution/date keeps them consistent with the absence of a current decision. The previous values belong in history.
+Run the entire block as one batch, only when the workflow/tasklist correction is confirmed as necessary.
 
-The expected scope at the time of correction was **one row**. No clearing of `DecisionTypeOverride` was reported or needed for the observed null override.
+- Mapping rows take precedence. The direct `OrderedTestId` is used only when **no mappings exist**.
+- Do not add an `OrderedTestId` comparison inside `NOT EXISTS`; that changes the fallback rule.
+- Each selected order is updated once. An order linked to multiple selected barcodes may appear more than once in the displayed grids.
 
-### Decision types: application enum versus stored values
+```sql
+/*
+Restore selected ordered tests to a chosen workflow status and tasklist.
+Mappings take precedence; use the direct OrderedTestId only without mappings.
+Run the entire file as ONE batch. review performs updates, then rolls back.
+Does not clear decisions, update audit columns, or perform lab processing.
+Local practice defaults below: verify server AND database before running.
+*/
 
-`DecisionType` is a **Java enum stored as text**, not a numeric lookup-table ID. The local application defines `ResultDecisionType` and maps it with `@Enumerated(EnumType.STRING)`, so the database stores names such as `Repeat` and `Report`.
+USE [nerds-local];
 
-A subsequent read-only inspection of `nerds-prod` confirmed that `TasklistSpecimens.DecisionType` and `DecisionTypeOverride` are nullable `varchar(50)` columns with no foreign keys. No check constraint referencing `DecisionType` was returned. Do not assume the database will enforce the Java enum when using direct SQL.
+DECLARE @mode varchar(50) = 'review'; -- 'update' saves changes.
+DECLARE @desiredWorkflowStatusName varchar(50) = 'Review';
+DECLARE @tasklistFileName varchar(255) = 'AEM0910261518';
 
-The inspected local `ResultDecisionType` enum defines these ten values:
+DECLARE @affectedSpecimenBarcodes TABLE (
+    specimenBarcode varchar(255) PRIMARY KEY
+);
+INSERT INTO @affectedSpecimenBarcodes (specimenBarcode)
+VALUES ('70003261269'),
+       ('70003261270');
 
-```text
-Report
-Repeat
-RepeatFailQC
-CReview
-SReview
-LReview
-TNP
-QNS
-Hold
-Omit
+DECLARE @targetedOrderedTests TABLE (
+    barcode varchar(255),
+    orderedTestId bigint,
+    PRIMARY KEY (barcode, orderedTestId)
+);
+
+IF @@TRANCOUNT <> 0
+    THROW 51000, 'Use a connection with no existing transaction.', 1;
+
+IF @mode IS NULL OR @mode NOT IN ('review', 'update')
+    THROW 51002, 'Mode must be review or update.', 1;
+
+DECLARE @desiredWorkflowStatusId bigint = (
+    SELECT ws.WorkflowStatusId
+    FROM dbo.WorkflowStatus AS ws
+    WHERE ws.WorkflowStatusName = @desiredWorkflowStatusName
+);
+DECLARE @tasklistId bigint = (
+    SELECT tl.TasklistId
+    FROM dbo.Tasklists AS tl
+    WHERE tl.TlFileName = @tasklistFileName
+);
+
+IF @desiredWorkflowStatusId IS NULL OR @tasklistId IS NULL
+    THROW 51001, 'Workflow status or tasklist was not found.', 1;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    ;WITH TargetSpecimens AS (
+        SELECT ts.TasklistSpecimenId,
+               ts.OrderedTestId,
+               ts.Barcode
+        FROM dbo.TasklistPlates AS tp
+        JOIN dbo.TasklistSpecimens AS ts
+            ON ts.TasklistPlateId = tp.TasklistPlateId
+        WHERE tp.TasklistId = @tasklistId
+          AND ts.Barcode IN (
+              SELECT specimenBarcode FROM @affectedSpecimenBarcodes
+          )
+    ),
+    TargetOrderIds AS (
+        -- Prefer mapped orders.
+        SELECT m.OrderedTestId, ts.Barcode
+        FROM TargetSpecimens AS ts
+        JOIN dbo.TasklistSpecimenOrderedTestMaps AS m
+            ON m.TasklistSpecimenId = ts.TasklistSpecimenId
+
+        UNION
+
+        -- Use the direct order only when NO mappings exist.
+        SELECT ts.OrderedTestId, ts.Barcode
+        FROM TargetSpecimens AS ts
+        WHERE ts.OrderedTestId IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM dbo.TasklistSpecimenOrderedTestMaps AS m
+              WHERE m.TasklistSpecimenId = ts.TasklistSpecimenId
+          )
+    )
+    INSERT INTO @targetedOrderedTests (barcode, orderedTestId)
+    SELECT Barcode, OrderedTestId
+    FROM TargetOrderIds;
+
+    SELECT '1 - BEFORE' AS Phase,
+           ids.barcode, ot.OrderedTestId, ot.TestCode,
+           ot.WorkflowStatusId, ot.ActiveTasklistId
+    FROM @targetedOrderedTests AS ids
+    JOIN dbo.OrderedTests AS ot WITH (UPDLOCK, HOLDLOCK)
+        ON ot.OrderedTestId = ids.orderedTestId
+    ORDER BY ids.barcode, ot.OrderedTestId;
+
+    UPDATE ot
+    SET WorkflowStatusId = @desiredWorkflowStatusId,
+        ActiveTasklistId = @tasklistId
+    OUTPUT
+        '2 - CHANGES - NOT YET COMMITTED' AS Phase,
+        inserted.OrderedTestId,
+        deleted.WorkflowStatusId AS PreviousWorkflowStatusId,
+        inserted.WorkflowStatusId AS NewWorkflowStatusId,
+        deleted.ActiveTasklistId AS PreviousActiveTasklistId,
+        inserted.ActiveTasklistId AS NewActiveTasklistId
+    FROM dbo.OrderedTests AS ot
+    WHERE ot.OrderedTestId IN (
+        SELECT orderedTestId FROM @targetedOrderedTests
+    );
+
+    SELECT '3 - AFTER - NOT YET COMMITTED' AS Phase,
+           ids.barcode, ot.OrderedTestId, ot.TestCode,
+           ot.WorkflowStatusId, ot.ActiveTasklistId
+    FROM @targetedOrderedTests AS ids
+    JOIN dbo.OrderedTests AS ot
+        ON ot.OrderedTestId = ids.orderedTestId
+    ORDER BY ids.barcode, ot.OrderedTestId;
+
+    IF @mode = 'update'
+    BEGIN
+        COMMIT TRANSACTION;
+        SELECT '4 - OUTCOME' AS Phase,
+               'COMMITTED: changes saved.' AS Outcome;
+    END
+    ELSE
+    BEGIN
+        ROLLBACK TRANSACTION;
+        SELECT '4 - OUTCOME' AS Phase,
+               'ROLLED BACK: no changes saved.' AS Outcome;
+    END;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0
+        ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+
+-- Table-variable target lists remain available after rollback.
+SELECT '5 - FINAL STATE' AS Phase,
+       ids.barcode, ot.OrderedTestId, ot.TestCode,
+       ot.WorkflowStatusId, ot.ActiveTasklistId
+FROM @targetedOrderedTests AS ids
+JOIN dbo.OrderedTests AS ot
+    ON ot.OrderedTestId = ids.orderedTestId
+ORDER BY ids.barcode, ot.OrderedTestId;
+
+SELECT '6 - CONNECTION CHECK' AS Phase,
+       DB_NAME() AS CurrentDatabase,
+       @mode AS ExecutionMode,
+       @@TRANCOUNT AS OpenTransactionCount;
 ```
 
-Use this read-only query to list the distinct decision values stored in the current tasklist-specimen rows:
+## Verify the result and close the ticket
+
+| Mode | Expected outcome | Final state |
+| --- | --- | --- |
+| `review` | `ROLLED BACK`; AFTER shows temporary changes | Should match BEFORE |
+| `update` | `COMMITTED` | Should show the intended saved values |
+
+- Compare by TasklistSpecimenId or OrderedTestId, not tab position. `OpenTransactionCount` should be 0. After locks are released, another connection may legitimately change the rows.
+- OUTPUT and AFTER alone do not prove a commit. The scripts run straight through; they do not pause for approval at BEFORE.
+- If cancelled or interrupted with no outcome, check `@@TRANCOUNT` and `XACT_STATE()` on the same connection. Do not blindly commit or assume rollback occurred.
+- Record confirmed tasklist/barcodes, affected IDs/counts, before/final values, mode/outcome, operator, and lab confirmation in the ticket.
+- Close only after the lab confirms initial upload and the intended subsequent repeat processing.
+
+Use the `Phase` column to identify results in DBeaver. Keep the batch intact.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Incorrect syntax near '=' | Variables require a type: `DECLARE @tasklistSpecimenDecisionType varchar(50) = 'Repeat';` |
+| Workflow status or tasklist not found | Verify both server and database; then run the status/tasklist lookup. |
+| No selected rows | Recheck filename, barcodes, current decision, and order associations. The decision may already be cleared. |
+| Existing transaction error | Finish or investigate earlier work on that connection; do not remove the guard. |
+| Long wait | Another session may hold locks. Coordinate rather than repeatedly launching the update. |
+
+## Decision-type reference
+
+The inspected application defines DecisionType as the Java `ResultDecisionType` enum stored as text, not a numeric lookup ID:
+
+`Report, Repeat, RepeatFailQC, CReview, SReview, LReview, TNP, QNS, Hold, Omit`.
+
+NULL means no decision. This query lists **observed current values**, not the full allowed enum:
 
 ```sql
 SELECT DISTINCT DecisionType
@@ -170,86 +452,16 @@ FROM dbo.TasklistSpecimens
 ORDER BY DecisionType;
 ```
 
-At the time of that inspection, the query found SQL `NULL` and these eight non-null values: `CReview`, `Hold`, `Omit`, `QNS`, `Repeat`, `RepeatFailQC`, `Report`, and `SReview`. `LReview` and `TNP` were defined in the local enum but were not present in the current rows inspected.
+## Historical incident
 
-**Observed database values are not the complete definition of allowed application values.** This query excludes temporal history, its results can change over time, and the deployed application version may differ from the local source.
+> Historical context only. These identifiers are not reusable production targets.
 
-**SQL `NULL` is not an enum member:** it means no decision is currently recorded. Clearing the premature decision therefore uses `NULL`, not a replacement decision such as `Report`.
+For sample **10427088269** on **AEM1222260924**, the operator reported clearing the three decision fields on TasklistSpecimenId **2796783**, then setting nine orders to Review (**6**) with ActiveTasklistId **26741**:
 
-## 6. Restore the affected orders to In Review on the original tasklist
+`47859715, 47859856, 47860047, 47860448, 47860450, 47860453, 47860455, 47860949, 47860952`.
 
-This is the supplied update, formatted for readability:
+This reported correction explains the two separate scripts; it is **not a reusable list of production targets**. The old incident-specific proposal and write examples have been superseded. No database updates were executed while revising this reference.
 
-```sql
--- HISTORICAL WRITE EXAMPLE — do not rerun against current production state.
-UPDATE dbo.OrderedTests
-SET WorkflowStatusId = 6,
-    ActiveTasklistId = 26741
-WHERE OrderedTestId IN (
-    47859715,
-    47859856,
-    47860047,
-    47860448,
-    47860450,
-    47860453,
-    47860455,
-    47860949,
-    47860952
-);
-```
+## Related guidance
 
-**Writes data.** Restores the review workflow and active-tasklist relationship for exactly the listed order IDs. The expected scope at the time was **nine rows**. It does not update every order on the sample or every specimen on the tasklist.
-
-Do not treat `6` as a universal status constant across databases. For future work, verify the lookup before using a numeric status ID. This additional read-only query is a suggested check, not one reported as executed:
-
-```sql
-SELECT WorkflowStatusId, WorkflowStatusName
-FROM dbo.WorkflowStatus
-WHERE WorkflowStatusId = 6;
-```
-
-## 7. Inspect the current specimen record after the correction
-
-```sql
-SELECT ts.*
-FROM dbo.TasklistSpecimens AS ts
-WHERE ts.TasklistSpecimenId = 2796783;
-```
-
-**Read-only.** Immediately after the correction and before the lab reapplied Repeat, the three decision fields should have been null.
-
-For completeness, the following is an **additional suggested verification query**, not a claim about what was run:
-
-```sql
-SELECT ot.OrderedTestId,
-       ot.TestCode,
-       ot.WorkflowStatusId,
-       ws.WorkflowStatusName,
-       ot.ActiveTasklistId
-FROM dbo.OrderedTests AS ot
-LEFT JOIN dbo.WorkflowStatus AS ws
-    ON ws.WorkflowStatusId = ot.WorkflowStatusId
-WHERE ot.OrderedTestId IN (
-    47859715, 47859856, 47860047,
-    47860448, 47860450, 47860453,
-    47860455, 47860949, 47860952
-)
-ORDER BY ot.OrderedTestId;
-```
-
-Immediately after the correction, expect nine rows in Review with `ActiveTasklistId = 26741`. After the lab uploads initials and reapplies Repeat, different workflow values may be correct. Verification must account for **when** it is performed.
-
-## Operational lessons for future tickets
-
-1. Confirm the sample, assay, tasklist, and intended sequence with the lab before changing data.
-2. Use tasklist/sample joins and history to establish the exact scope and prior state.
-3. Check both the decision and the associated ordered-test workflow/tasklist links; these are not one field or one automatic undo.
-4. Review and execute any future correction in a guarded transaction with before/after evidence, row-count checks, and the team's normal change authorization. The historical UPDATE examples above have no transaction or live-state guards and are not reusable recovery scripts.
-5. Preserve the ticket and audit evidence. The supplied updates do not explicitly set `LastUpdateUser` or `LastUpdateDate`; direct SQL bypasses application-layer audit callbacks, so do not assume those fields were refreshed. Follow the team's audit requirements for future changes rather than silently rewriting this incident's history.
-6. Have the lab verify initial results actually uploaded, then reapply the intended repeat and verify scheduling. Database preparation alone does not perform those actions.
-
-## Relationship to the earlier proposal
-
-The earlier decision-only recovery note and rollback-default SQL (not included in this dashboard) were prepared before this developer-guided correction. They intentionally did not restore the ordered-test workflow or active-tasklist links.
-
-**This document records the subsequently reported resolution. Do not rerun the earlier SQL against the corrected sample.** Its old-state guards should fail after the reported changes; that is expected, not a reason to remove them.
+[NERDS on-call wiki](https://cadwiki.mayo.edu/dokuwiki/doku.php?id=oncall:nerds). Follow the team's approved procedure; this reference is not a general authorization to change production.
