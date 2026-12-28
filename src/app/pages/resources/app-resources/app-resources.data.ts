@@ -17,6 +17,12 @@ export const APP_RESOURCES: ResourceCategory[] = [
                 ]
             },
             {
+                label: 'macOS Productivity',
+                items: [
+                    doc('Finder Favorites And Network Share Aliases', 'assets/pages/app-resources/laptop-setup/mac-finder-favorites-quick-reference.md')
+                ]
+            },
+            {
                 label: 'Java',
                 items: [
                     link('SDKMAN', 'https://sdkman.io/'),
@@ -113,6 +119,7 @@ export const APP_RESOURCES: ResourceCategory[] = [
                 label: 'Production Support',
                 items: [
                     doc('Azure Application Insights Error Investigation', 'assets/pages/app-resources/nerds/azure-app-insights-error-investigation.md'),
+                    doc('Azure Application Insights KQL Reference', 'assets/pages/app-resources/nerds/azure-application-insights-kql-reference.md'),
                     doc('Results Archive Workflow', 'assets/pages/app-resources/nerds/results-archive-workflow.md'),
                     doc('Premature Repeat Decision Recovery', 'assets/pages/app-resources/nerds/premature-repeat-resolution-reference.md')
                 ]
